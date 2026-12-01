@@ -1,9 +1,9 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.404 AS build
 WORKDIR /src
 COPY . .
 RUN dotnet publish SupportTickets.csproj -c Release -o /app/publish
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.15 AS final
 WORKDIR /app
 COPY --from=build /app/publish .
 # The database lives in /data so the non-root user can write it.

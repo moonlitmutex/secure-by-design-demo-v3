@@ -50,6 +50,28 @@ public class RepositoryHygieneTests(WebApplicationFactory<Program> factory) : IC
     }
 
     [Fact]
+    public void Base_images_are_pinned_to_exact_versions_and_the_runtime_is_patched()
+    {
+        var images = File.ReadAllLines(Path.Combine(RepoRoot(), "src", "SupportTickets", "Dockerfile"))
+            .Select(l => l.Trim())
+            .Where(l => l.StartsWith("FROM ", StringComparison.OrdinalIgnoreCase))
+            .Select(l => l[5..].Split(' ', StringSplitOptions.RemoveEmptyEntries)[0])
+            .ToList();
+        Assert.NotEmpty(images);
+
+        foreach (var image in images)
+        {
+            var tag = image.Contains(':') ? image[(image.LastIndexOf(':') + 1)..] : "";
+            Assert.True(System.Text.RegularExpressions.Regex.IsMatch(tag, @"^\d+\.\d+\.\d+$"),
+                $"Base image '{image}' is not pinned to an exact major.minor.patch version tag.");
+        }
+
+        var aspnet = images.Single(i => i.StartsWith("mcr.microsoft.com/dotnet/aspnet:", StringComparison.Ordinal));
+        Assert.True(Version.Parse(aspnet[(aspnet.IndexOf(':') + 1)..]) >= new Version(10, 0, 15),
+            $"Runtime image '{aspnet}' is older than 10.0.15, which fixes the known vulnerabilities.");
+    }
+
+    [Fact]
     public void The_container_runs_as_a_non_root_user()
     {
         var stage = FinalStageInstructions();
