@@ -17,7 +17,7 @@ Stack: .NET 10 ASP.NET Core minimal API, EF Core with SQLite, xunit tests with W
 - Never log secrets or full request bodies.
 
 ## Secrets
-- No secrets, keys or connection strings in source or `appsettings*.json`. Read them from configuration: user-secrets locally, environment variables or Azure Key Vault when deployed.
+- No secrets in source or `appsettings*.json`: API keys, passwords, tokens, and connection strings that contain credentials. Read them from configuration: user-secrets locally, environment variables or Azure Key Vault when deployed. Settings without credentials (such as a local SQLite file path) may stay in `appsettings.json`.
 
 ## Dependencies
 - Prefer built-in .NET features over new packages. Add a package only if it is well known, at a current version with no known vulnerabilities, and you have confirmed the exact package name exists (no look-alikes).

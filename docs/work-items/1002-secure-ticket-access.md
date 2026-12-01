@@ -27,3 +27,4 @@ The support tickets API (1001) works, but it was built from a functional spec on
 
 - A real identity provider: `X-User-Id` stays the demo identity.
 - Roles (for example support agents who see all tickets).
+- Base-image versions and patch levels: images are patched through image maintenance.
