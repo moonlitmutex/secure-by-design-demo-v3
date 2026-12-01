@@ -7,3 +7,4 @@ A change in OpenSpec implements one work item. The proposal names the work item 
 | Id | Type | Title |
 |---|---|---|
 | 1001 | Feature | Support tickets API |
+| 1002 | Feature | Secure the support tickets API |
