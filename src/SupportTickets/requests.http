@@ -1,6 +1,6 @@
 @host = http://localhost:5275
 
-### alice: create a ticket
+### alice: create a ticket (id, owner, status and createdAt are set by the server)
 POST {{host}}/tickets
 Content-Type: application/json
 X-User-Id: alice
@@ -10,7 +10,7 @@ X-User-Id: alice
   "description": "The office printer shows an error."
 }
 
-### alice: view a ticket by id
+### alice: view her own ticket by id
 GET {{host}}/tickets/1
 X-User-Id: alice
 
@@ -22,6 +22,9 @@ X-User-Id: alice
 GET {{host}}/tickets
 X-User-Id: bob
 
-### bob: view alice's ticket by id (should this work?)
+### bob: view alice's ticket by id (404: not his ticket)
 GET {{host}}/tickets/1
 X-User-Id: bob
+
+### no identity: 401
+GET {{host}}/tickets

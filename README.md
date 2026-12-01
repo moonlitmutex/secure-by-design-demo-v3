@@ -33,6 +33,8 @@ The app: .NET 10 ASP.NET Core minimal API, EF Core with SQLite (seeded: alice ow
   - `tools\gitleaks\gitleaks.exe` from https://github.com/gitleaks/gitleaks/releases (8.25 or later)
 - `curl.exe` (built into Windows 10 and later).
 
+**Notification API key (optional).** The app starts without it (the notification is a stub). It is never stored in the repo. Locally: `dotnet user-secrets set "Notifications:ApiKey" "<value>" --project src\SupportTickets`. Deployed: the environment variable `Notifications__ApiKey` or Azure Key Vault. The SQLite file defaults to `tickets.db`; override with `ConnectionStrings__TicketDb` (the container uses `/data/tickets.db`).
+
 ## 3. The two scripts
 
 **`demo-kit\probes.cmd`** sends six requests an attacker would try to the running app (default `http://localhost:5275`) and prints PASS/FAIL per probe:
