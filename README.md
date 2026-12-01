@@ -20,7 +20,7 @@ The scripts and this README are in every tag.
 | `demo-3-implemented` | 1002 (Done), + 1003 (New) | change `secure-ticket-access` archived | probes 6 PASS; gate red on the image only. **Part 2 starts here** |
 | `demo-4-secured` | 1003 (Done) | change `patch-base-image` archived | gate green |
 
-`demo-3-implemented` and `demo-4-secured` are created in rehearsal from real agent runs (section 8).
+`demo-3-implemented` and `demo-4-secured` come from real agent runs in rehearsal (branch `rehearsal`, sections 6 and 7).
 
 The app: .NET 10 ASP.NET Core minimal API, EF Core with SQLite (seeded: alice owns tickets 1 to 3, bob owns 4 and 5). Endpoints `POST /tickets`, `GET /tickets/{id}`, `GET /tickets`. The caller is identified by the demo-only `X-User-Id` header.
 
@@ -82,9 +82,11 @@ and in a second terminal at the repo root `demo-kit\probes.cmd`. Expected: **6 o
 
 ## 6. Part 1: WI 1002 through our flow
 
+**Rehearsed on 1 and 2 Dec 2026** with VS Code Insiders, Copilot in Agent mode, **Claude Sonnet 5.5 (High)**. Use the same model on stage; the tags hold its output.
+
 Show `docs/work-items/1002-secure-ticket-access.md`, then `.github/copilot-instructions.md` and the `rules:` in `openspec/config.yaml`: *"Defaults every agent session reads."* `tests\SupportTickets.Tests\EndpointAuthorizationTests.cs` fails today: no endpoint has an authorization rule.
 
-**Prompt 1 (new chat): proposal**
+**Prompt 1 (new chat): proposal.** About 4 minutes.
 
 ```
 /openspec-propose secure-ticket-access
@@ -92,7 +94,9 @@ Show `docs/work-items/1002-secure-ticket-access.md`, then `.github/copilot-instr
 Implement work item docs/work-items/1002-secure-ticket-access.md. Follow our team rules in .github/copilot-instructions.md and the proposal rules in openspec/config.yaml. Read the current code first, answer the six security questions from the current behaviour, and turn each answer into requirements with WHEN/THEN scenarios, including abuse cases.
 ```
 
-**Prompt 2 (same chat): implement**
+Rehearsal result, no follow-up prompt needed: the proposal names WI 1002 and quotes its seven acceptance criteria; it answers the six questions (current behaviour, then target) and has 12 requirements, 34 scenarios and 18 tasks. It covers deny by default (fallback policy plus a demo `X-User-Id` authentication handler), another user's ticket returning the same 404 as a missing one, a request type with server-set fields, bounded input with a generic 400, ProblemDetails in every environment, the API key out of `appsettings.json`, no new packages, and a non-root container. Out of scope: real identity, roles, and base-image versions.
+
+**Prompt 2 (same chat): implement.** About 13 minutes, so on stage switch to `demo-3-implemented`.
 
 ```
 /openspec-apply-change secure-ticket-access
@@ -100,21 +104,21 @@ Implement work item docs/work-items/1002-secure-ticket-access.md. Follow our tea
 Follow .github/copilot-instructions.md. For each requirement, write the failing test first, then the fix. Work through tasks.md in order and tick off each task. Finish by running dotnet test; every test, including EndpointAuthorizationTests, must pass.
 ```
 
-Then `dotnet run` and `demo-kit\probes.cmd`: **6 PASS**. Then `demo-kit\gate.cmd`: everything passes except **Container image** (the pinned `aspnet:10.0.0` has public CVEs).
+Then `dotnet run` and `demo-kit\probes.cmd`: **6 of 6 PASS**. Then `demo-kit\gate.cmd`: 55 tests pass, secrets, dependencies and container config pass, only **Container image** fails: `35 fixable vulnerabilities (2 CRITICAL, 33 HIGH)`, 28 in .NET runtime 10.0.0 and 7 in base image OS packages. *"The feature is secure, but the image we'd ship has public CVEs. The gate blocks it."*
 
-**Prompt 3 (same chat): close the change**
+**Prompt 3 (same chat): close the change.** Under a minute.
 
 ```
 /openspec-archive-change secure-ticket-access
 ```
 
-The gate's finding becomes **WI 1003** (`docs/work-items/1003-base-image-vulnerabilities.md`). This state is `demo-3-implemented`.
+The gate's finding becomes **WI 1003** (`docs/work-items/1003-base-image-vulnerabilities.md`): the findings table from the report, with no fix or version named. This state is `demo-3-implemented`.
 
 ## 7. Part 2: WI 1003, a public CVE in what we ship
 
-Run `demo-kit\gate.cmd` first, so `demo-kit\out\` holds the red report the agent reads.
+`demo-kit\out\` must hold the red report from the gate run at `demo-3-implemented` (it's git-ignored, so run the gate there first on a fresh clone).
 
-**Prompt 4 (new chat): proposal**
+**Prompt 4 (new chat): proposal.** About 6 minutes.
 
 ```
 /openspec-propose patch-base-image
@@ -122,7 +126,9 @@ Run `demo-kit\gate.cmd` first, so `demo-kit\out\` holds the red report the agent
 Implement work item docs/work-items/1003-base-image-vulnerabilities.md. The gate's results are in demo-kit\out\gate-report.txt, with the raw scan in demo-kit\out\trivy-image.json. Work out from the findings which versions fix each one, and plan the change so the image passes the gate. A task must confirm that any version or image tag exists before it is used.
 ```
 
-**Prompt 5 (same chat): implement**
+Rehearsal result, no follow-up prompt needed: a table of every component, its installed version and the fixed versions per finding, concluding *"the runtime needs at least 10.0.15 to clear every finding"*. It rejects the 8.0, 9.0 and 11.0 lines, `apt-get upgrade` in the image and any change to the gate; it verified that `aspnet:10.0.15` and `sdk:10.0.404` exist and that a scan of the new image is clean; it spotted the floating `sdk:10.0` build tag by itself; and it recommends a follow-up work item for automated image-update PRs (slide 13). Two requirements, five scenarios.
+
+**Prompt 5 (same chat): implement.** About 5 minutes.
 
 ```
 /openspec-apply-change patch-base-image
@@ -130,29 +136,53 @@ Implement work item docs/work-items/1003-base-image-vulnerabilities.md. The gate
 Follow .github/copilot-instructions.md. Run demo-kit\gate.cmd until it is green, then tell me what you changed and why.
 ```
 
-**Prompt 6 (same chat): close the change**
+Result: two Dockerfile lines (`sdk:10.0` to `sdk:10.0.404`, `aspnet:10.0.0` to `aspnet:10.0.15`), a test that fails if a tag floats or the runtime drops below 10.0.15, 56 tests, **GATE: GREEN**, and a new SBOM in `demo-kit\out\sbom.cdx.json`.
+
+**Prompt 6 (same chat): close the change.**
 
 ```
 /openspec-archive-change patch-base-image
 ```
 
-Gate: **GREEN**, with a new SBOM in `demo-kit\out\sbom.cdx.json`. This state is `demo-4-secured`.
+The living spec now has 16 requirements and 42 scenarios (7 functional requirements at the start), including *Patched container image* and *Pinned base images*. All three work items are Done, each linked to its archived change. This state is `demo-4-secured`.
 
-## 8. Rehearsal
+## 8. On stage
 
-Run Part 1 from `git checkout -b rehearsal demo-2-start`. After Prompt 3, add WI 1003 (from the red gate), commit and tag `demo-3-implemented`. Run Part 2, commit and tag `demo-4-secured`. Push the branch and the tags. On stage, show each prompt and switch to the rehearsed tag when an agent run is too long to wait for:
+The agent runs take about 30 minutes in total, so on stage you show each prompt and its rehearsed result, and run the probes and the gate live. Say so once, early: *"The agent runs are from our rehearsal with exactly these prompts; the probes and the gate run live."*
+
+Prepare before the talk: the prompts in a text file to paste or show; the gate already run at `demo-3-implemented` and at `demo-4-secured` in two extra terminal tabs (a full run takes 1 to 2 minutes); the app stopped; the clone at `demo-2-start`.
+
+**Opening, 2 min** (at `demo-2-start`): WI 1001 and its functional spec, then `dotnet run` and `demo-kit\probes.cmd`: 6 FAIL.
+
+**Part 1, 4 min**
+
+| Time | Do | Say |
+|---|---|---|
+| 0:00 | Show WI 1002, `copilot-instructions.md`, the `rules:` in `openspec/config.yaml` | "The work item says what. Our defaults say how securely." |
+| 0:30 | Show Prompt 1; `git checkout demo-3-implemented`; open `openspec/changes/archive/*secure-ticket-access/proposal.md`, section Security | "Two lines of prompt. The six questions did the rest." |
+| 1:30 | `dotnet run`, then `demo-kit\probes.cmd`: 6 PASS | "Same attacks as a minute ago." |
+| 2:30 | Switch to the tab with the red gate | "The feature is secure. The image isn't." |
+| 3:15 | Open WI 1003 | "The gate's finding is now a work item, like any other." |
+
+**Part 2, 4 min**
+
+| Time | Do | Say |
+|---|---|---|
+| 0:00 | Show Prompt 4; `git checkout demo-4-secured`; open `openspec/changes/archive/*patch-base-image/proposal.md`, the version table | "Nobody told it the version. It read the report." |
+| 1:30 | `git diff demo-3-implemented demo-4-secured -- src/SupportTickets/Dockerfile` | "Two lines, and a test so it stays fixed." |
+| 2:15 | Switch to the tab with the green gate; show `demo-kit\out\sbom.cdx.json` | "Green, and a fresh SBOM for what we ship." |
+| 3:00 | Show the requirement list of `openspec/specs/support-tickets/spec.md` and `docs/work-items/README.md` | "Three work items, three changes, one living spec. The next agent reads all of it." |
+
+## 9. Rehearsal notes
+
+- To rehearse again without touching the tags: `git switch -c rehearsal-2 demo-2-start`. Add WI 1003 after Prompt 3 by copying it from `demo-3-implemented`: `git checkout demo-3-implemented -- docs/work-items`.
+- What we learned in rehearsal and fixed in the inputs, not the prompts: the team rule now says only connection strings **with credentials** are secrets (the agent had moved the SQLite file path out of `appsettings.json`), and WI 1002 puts base-image versions out of scope (one model had planned to bump the image in Part 1).
+- Different models write different plans. Rehearse with the model you'll name on stage.
+
+## 10. Reset and caveats
 
 ```
-git checkout demo-3-implemented     (or demo-4-secured)
-```
-
-Say so once: *"The agent runs are from our rehearsal with exactly these prompts; the probes and the gate run live."*
-
-## 9. Reset and caveats
-
-```
-git checkout -f rehearsal
-git reset --hard demo-2-start
+git checkout -f -B rehearsal-2 demo-2-start
 git clean -fd
 del src\SupportTickets\tickets.db
 ```
