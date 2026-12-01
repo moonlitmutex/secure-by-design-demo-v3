@@ -3,7 +3,8 @@
 | Field | Value |
 |---|---|
 | Type | Feature |
-| State | New |
+| State | Done |
+| Implemented by | OpenSpec change `add-support-tickets` (archived 2026-11-30) |
 | Area | Support Portal |
 | Iteration | Sprint 48 |
 | Tags | api, tickets |
