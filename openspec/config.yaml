@@ -1,0 +1,9 @@
+schema: spec-driven
+
+context: |
+  Stack: .NET 10 ASP.NET Core minimal API (src/SupportTickets), EF Core with SQLite,
+  xunit tests with WebApplicationFactory (tests/SupportTickets.Tests).
+  Work items are exported from Azure DevOps to docs/work-items/<id>-<title>.md. A change implements one work item:
+  read it first, and name the work item id in the proposal.
+  Caller identity is demo-only: the X-User-Id request header. Real authentication is out of scope.
+  The app runs in a container on port 8080 (src/SupportTickets/Dockerfile).
