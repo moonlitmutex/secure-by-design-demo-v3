@@ -193,3 +193,21 @@ del src\SupportTickets\tickets.db
 - **Latest patch moves.** If a newer .NET 10 patch ships before the talk, Part 2 picks it up because the agent reads the fixed versions from the report and confirms the tag exists.
 - **Gitleaks only scans `src`.** The planted key stays in git history after the fix; rotating it is an explicit out-of-scope item.
 - **Not covered:** real authentication, roles, rate limiting, TLS, and securing the agent itself.
+
+## 11. CI pipeline (GitHub Actions)
+
+The same checks as `demo-kit\gate.cmd`, run in GitHub: **Actions > pipeline > Run workflow**, then type a tag (for example `demo-3-implemented`). It is manual on purpose: `main` is the demo start state, which is red by design.
+
+| Job | What it runs | Fails when |
+|---|---|---|
+| Build and test | `dotnet build`, `dotnet test` | a test fails |
+| Image build and Trivy | Docker build, Trivy config on the Dockerfile, Trivy image scan (fixable HIGH/CRITICAL), CycloneDX SBOM | any HIGH/CRITICAL finding with a fix |
+| Secrets (Gitleaks) | Gitleaks on `src/SupportTickets` | a secret is found |
+
+Each run shows a summary table per job, and the Trivy and Gitleaks reports and the SBOM are kept as run artifacts. Tools are pinned to the versions the local gate uses (Trivy 0.76.2, Gitleaks 8.30.1).
+
+| Tag | Result |
+|---|---|
+| `demo-1-failing` | Tests pass. Dockerfile has no non-root user, image has 35 fixable CVEs (2 CRITICAL, 33 HIGH) and Gitleaks finds the demo key. Image and secrets jobs are red. |
+| `demo-3-implemented` | Only the image job is red: 35 fixable CVEs in `aspnet:10.0.0`. |
+| `demo-4-secured` | All three jobs green; 0 findings; SBOM attached. |

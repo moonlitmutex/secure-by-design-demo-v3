@@ -23,7 +23,7 @@ jobs:
     name: Build and test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ env.TARGET_REF }}
           fetch-depth: 0
@@ -33,7 +33,7 @@ jobs:
           echo "### Building \`$TARGET_REF\`" >> "$GITHUB_STEP_SUMMARY"
           echo "Commit: \`$(git rev-parse --short HEAD)\`" >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
 
@@ -53,7 +53,7 @@ jobs:
       TRIVY_VERSION: 0.76.2   # same version as the local gate (demo-kit\gate.ps1)
       IMAGE: supporttickets:ci
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ env.TARGET_REF }}
 
@@ -101,7 +101,7 @@ jobs:
 
       - name: Keep the reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: trivy-reports-${{ github.run_id }}
           path: out/
@@ -112,7 +112,7 @@ jobs:
     env:
       GITLEAKS_VERSION: 8.30.1   # same version as the local gate (demo-kit\gate.ps1)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ env.TARGET_REF }}
 
@@ -156,7 +156,7 @@ jobs:
 
       - name: Keep the report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: gitleaks-report-${{ github.run_id }}
           path: out/
