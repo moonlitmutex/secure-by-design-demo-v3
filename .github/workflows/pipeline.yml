@@ -1,11 +1,10 @@
 name: pipeline
 
-# Run on every push to main, or by hand against any tag or branch:
-# Actions > pipeline > Run workflow > type the tag (e.g. demo-1-failing).
+# Run by hand against any tag or branch:
+# Actions > pipeline > Run workflow > type the tag (e.g. demo-3-implemented).
 # The workflow file always comes from main; "ref" decides which code is built.
+# Not run on push: main is the demo start state, which is red on purpose.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       ref:
@@ -17,7 +16,7 @@ permissions:
   contents: read
 
 env:
-  TARGET_REF: ${{ inputs.ref || github.ref_name }}
+  TARGET_REF: ${{ inputs.ref }}
 
 jobs:
   build-test:
@@ -72,6 +71,7 @@ jobs:
         run: trivy config src/SupportTickets --severity HIGH,CRITICAL --exit-code 1
 
       - name: Trivy image report and SBOM
+        if: ${{ !cancelled() }}
         run: |
           mkdir -p out
           # Reports first (never fail here), the gate step below decides.
@@ -94,6 +94,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Gate, fail on fixable HIGH/CRITICAL
+        if: ${{ !cancelled() }}
         run: |
           trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
             --exit-code 1 --quiet "$IMAGE"
