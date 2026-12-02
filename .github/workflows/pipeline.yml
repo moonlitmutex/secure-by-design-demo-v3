@@ -1,0 +1,48 @@
+name: pipeline
+
+# Run on every push to main, or by hand against any tag or branch:
+# Actions > pipeline > Run workflow > type the tag (e.g. demo-1-failing).
+# The workflow file always comes from main; "ref" decides which code is built.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Tag or branch to build (e.g. demo-1-failing, demo-4-secured)"
+        required: true
+        default: main
+
+permissions:
+  contents: read
+
+env:
+  TARGET_REF: ${{ inputs.ref || github.ref_name }}
+
+jobs:
+  build-test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TARGET_REF }}
+          fetch-depth: 0
+
+      - name: Show what is being built
+        run: |
+          echo "### Building \`$TARGET_REF\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Commit: \`$(git rev-parse --short HEAD)\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore SupportTickets.slnx
+
+      - name: Build
+        run: dotnet build SupportTickets.slnx -c Release --no-restore
+
+      - name: Test
+        run: dotnet test SupportTickets.slnx -c Release --no-build --logger "trx;LogFileName=results.trx"
