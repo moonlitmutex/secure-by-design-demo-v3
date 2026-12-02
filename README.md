@@ -8,6 +8,8 @@ Demo for **"From Prompt to Production: Security by Design for Agentic Developmen
 2. **WI 1002, Secure the support tickets API.** Our team defaults plus a proposal that answers six security questions. The agent implements it, the probes pass, and the gate is red only on the container image: it's pinned, but its runtime has public CVEs. The gate raises **WI 1003**.
 3. **WI 1003, Base image vulnerabilities.** A new change: the agent works out the fixed versions from the scan report, pins a patched image, and the gate goes green.
 
+> **Deliberately vulnerable.** The code at tags `demo-0-setup` to `demo-2-start` is insecure on purpose: it is the "before" picture for the talk (open endpoints, a hardcoded API key and so on), and the Dockerfile uses an outdated base image. Do not copy it into real projects. The API key in `appsettings.json` at those tags is a **made-up demo value**; it protects nothing and is not a real credential. The fixed versions are at `demo-3-implemented` and `demo-4-secured`.
+
 The scripts and this README are in every tag.
 
 ## 1. Tags
