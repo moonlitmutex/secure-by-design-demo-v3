@@ -46,3 +46,61 @@ jobs:
 
       - name: Test
         run: dotnet test SupportTickets.slnx -c Release --no-build --logger "trx;LogFileName=results.trx"
+
+  image-scan:
+    name: Image build and Trivy
+    runs-on: ubuntu-latest
+    env:
+      TRIVY_VERSION: 0.76.2   # same version as the local gate (demo-kit\gate.ps1)
+      IMAGE: supporttickets:ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TARGET_REF }}
+
+      - name: Install Trivy ${{ env.TRIVY_VERSION }}
+        run: |
+          curl -sSfL -o trivy.tgz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          tar -xzf trivy.tgz trivy
+          sudo mv trivy /usr/local/bin/trivy
+          trivy --version
+
+      - name: Build image
+        run: docker build --pull -t "$IMAGE" src/SupportTickets
+
+      - name: Trivy config (Dockerfile)
+        run: trivy config src/SupportTickets --severity HIGH,CRITICAL --exit-code 1
+
+      - name: Trivy image report and SBOM
+        run: |
+          mkdir -p out
+          # Reports first (never fail here), the gate step below decides.
+          trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+            --format json --output out/trivy-image.json "$IMAGE"
+          trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+            --format table --output out/trivy-image.txt "$IMAGE"
+          trivy image --scanners vuln --format cyclonedx --output out/sbom.cdx.json "$IMAGE"
+          {
+            echo "### Trivy image scan of \`$TARGET_REF\`"
+            echo
+            echo "Base image: \`$(grep -m1 -i '^FROM .*aspnet' src/SupportTickets/Dockerfile | awk '{print $2}')\`"
+            echo
+            echo "| Severity | Fixable findings |"
+            echo "|---|---|"
+            for s in CRITICAL HIGH; do
+              n=$(jq "[.Results[]?.Vulnerabilities[]? | select(.Severity==\"$s\")] | length" out/trivy-image.json)
+              echo "| $s | $n |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Gate, fail on fixable HIGH/CRITICAL
+        run: |
+          trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+            --exit-code 1 --quiet "$IMAGE"
+
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-reports-${{ github.run_id }}
+          path: out/
