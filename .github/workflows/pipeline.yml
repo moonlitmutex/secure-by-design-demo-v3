@@ -105,3 +105,58 @@ jobs:
         with:
           name: trivy-reports-${{ github.run_id }}
           path: out/
+
+  secrets-scan:
+    name: Secrets (Gitleaks)
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.30.1   # same version as the local gate (demo-kit\gate.ps1)
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TARGET_REF }}
+
+      - name: Install Gitleaks ${{ env.GITLEAKS_VERSION }}
+        run: |
+          curl -sSfL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          tar -xzf gitleaks.tgz gitleaks
+          sudo mv gitleaks /usr/local/bin/gitleaks
+          gitleaks version
+
+      - name: Scan src for secrets
+        run: |
+          mkdir -p out
+          # Same scan as the local gate: the application folder, redacted, demo-kit config.
+          set +e
+          gitleaks dir src/SupportTickets --config demo-kit/gitleaks.toml --redact --no-banner \
+            --report-format json --report-path out/gitleaks.json
+          echo "GITLEAKS_EXIT=$?" >> "$GITHUB_ENV"
+          set -e
+          n=$(jq 'length' out/gitleaks.json 2>/dev/null || echo 0)
+          {
+            echo "### Gitleaks scan of \`$TARGET_REF\`"
+            echo
+            if [ "$n" -gt 0 ]; then
+              echo "**$n secret(s) found**"
+              echo
+              echo "| File | Line | Rule |"
+              echo "|---|---|---|"
+              jq -r '.[] | "| \(.File) | \(.StartLine) | \(.RuleID) |"' out/gitleaks.json
+            else
+              echo "No secrets found."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Gate, fail if a secret was found
+        run: |
+          if [ "$GITLEAKS_EXIT" != "0" ]; then
+            echo "Gitleaks reported findings or failed (exit $GITLEAKS_EXIT)"
+            exit 1
+          fi
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gitleaks-report-${{ github.run_id }}
+          path: out/
