@@ -66,10 +66,31 @@ Copy `tools\` into the folder. Warm-up (the day before, and 30 minutes before th
 ```
 docker pull mcr.microsoft.com/dotnet/sdk:10.0
 docker pull mcr.microsoft.com/dotnet/aspnet:10.0.0
+docker pull mcr.microsoft.com/dotnet/sdk:10.0.404
+docker pull mcr.microsoft.com/dotnet/aspnet:10.0.15
 dotnet restore
 tools\trivy\trivy.exe image --download-db-only
 demo-kit\gate.cmd
 ```
+
+### Stage folders (set up once, before the talk)
+
+On stage you move between three states, and `git checkout` between them would fight the running app and the git-ignored gate reports. Instead, keep each state in its own folder (git worktrees of the same clone) and each with its own gate result:
+
+```
+cd C:\Work\rehearsal-v3
+git fetch --all --tags
+git worktree add ..\stage-demo3 demo-3-implemented
+git worktree add ..\stage-demo4 demo-4-secured
+xcopy /E /I /Q tools ..\stage-demo3\tools
+xcopy /E /I /Q tools ..\stage-demo4\tools
+cd ..\stage-demo3
+demo-kit\gate.cmd
+cd ..\stage-demo4
+demo-kit\gate.cmd
+```
+
+`rehearsal-v3` stays at `demo-2-start` (opening and the prompts), `stage-demo3` holds the red gate, `stage-demo4` the green one. The prompts for copy and paste are in `demo-kit\prompts.md`. Remove the extra folders afterwards with `git worktree remove --force ..\stage-demo3` (and `stage-demo4`).
 
 ## 5. Opening contrast: WI 1001, attacked
 
@@ -80,7 +101,7 @@ cd src\SupportTickets
 dotnet run
 ```
 
-and in a second terminal at the repo root `demo-kit\probes.cmd`. Expected: **6 of 6 FAIL**. *"Built exactly as the work item and spec said. The code compiles and the tests pass. Nobody asked who may see a ticket."*
+and in a second terminal at the repo root `demo-kit\probes.cmd`. Expected: **6 of 6 FAIL**. Then stop the app (Ctrl+C) so it does not hold the port. *"Built exactly as the work item and spec said. The code compiles and the tests pass. Nobody asked who may see a ticket."*
 
 ## 6. Part 1: WI 1002 through our flow
 
@@ -152,7 +173,7 @@ The living spec now has 16 requirements and 42 scenarios (7 functional requireme
 
 The agent runs take about 30 minutes in total, so on stage you show each prompt and its rehearsed result, and run the probes and the gate live. Say so once, early: *"The agent runs are from our rehearsal with exactly these prompts; the probes and the gate run live."*
 
-Prepare before the talk: the prompts in a text file to paste or show; the gate already run at `demo-3-implemented` and at `demo-4-secured` in two extra terminal tabs (a full run takes 1 to 2 minutes); the app stopped; the clone at `demo-2-start`.
+Prepare before the talk (see "Stage folders" in section 4): the prompts open from `demo-kit\prompts.md`; the three folders `rehearsal-v3` (at `demo-2-start`), `stage-demo3` and `stage-demo4`, one terminal tab each, with the gate already run in the last two (a full run takes 1 to 2 minutes); the app stopped; Docker running.
 
 **Opening, 2 min** (at `demo-2-start`): WI 1001 and its functional spec, then `dotnet run` and `demo-kit\probes.cmd`: 6 FAIL.
 
@@ -161,18 +182,18 @@ Prepare before the talk: the prompts in a text file to paste or show; the gate a
 | Time | Do | Say |
 |---|---|---|
 | 0:00 | Show WI 1002, `copilot-instructions.md`, the `rules:` in `openspec/config.yaml` | "The work item says what. Our defaults say how securely." |
-| 0:30 | Show Prompt 1; `git checkout demo-3-implemented`; open `openspec/changes/archive/*secure-ticket-access/proposal.md`, section Security | "Two lines of prompt. The six questions did the rest." |
-| 1:30 | `dotnet run`, then `demo-kit\probes.cmd`: 6 PASS | "Same attacks as a minute ago." |
-| 2:30 | Switch to the tab with the red gate | "The feature is secure. The image isn't." |
+| 0:30 | Show Prompt 1; switch to the `stage-demo3` folder; open `openspec/changes/archive/*secure-ticket-access/proposal.md`, section Security | "Two lines of prompt. The six questions did the rest." |
+| 1:30 | In `stage-demo3`: `cd src\SupportTickets`, `dotnet run`, then `demo-kit\probes.cmd` from the repo root: 6 PASS (Ctrl+C the app afterwards) | "Same attacks as a minute ago." |
+| 2:30 | Show the red gate result in the `stage-demo3` tab (or run `demo-kit\gate.cmd` there if you have time) | "The feature is secure. The image isn't." |
 | 3:15 | Open WI 1003 | "The gate's finding is now a work item, like any other." |
 
 **Part 2, 4 min**
 
 | Time | Do | Say |
 |---|---|---|
-| 0:00 | Show Prompt 4; `git checkout demo-4-secured`; open `openspec/changes/archive/*patch-base-image/proposal.md`, the version table | "Nobody told it the version. It read the report." |
+| 0:00 | Show Prompt 4; switch to the `stage-demo4` folder; open `openspec/changes/archive/*patch-base-image/proposal.md`, the version table | "Nobody told it the version. It read the report." |
 | 1:30 | `git diff demo-3-implemented demo-4-secured -- src/SupportTickets/Dockerfile` | "Two lines, and a test so it stays fixed." |
-| 2:15 | Switch to the tab with the green gate; show `demo-kit\out\sbom.cdx.json` | "Green, and a fresh SBOM for what we ship." |
+| 2:15 | Show the green gate result in the `stage-demo4` tab; show `demo-kit\out\sbom.cdx.json` | "Green, and a fresh SBOM for what we ship." |
 | 3:00 | Show the requirement list of `openspec/specs/support-tickets/spec.md` and `docs/work-items/README.md` | "Three work items, three changes, one living spec. The next agent reads all of it." |
 
 ## 9. Rehearsal notes
